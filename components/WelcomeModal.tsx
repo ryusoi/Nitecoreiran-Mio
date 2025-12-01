@@ -2,7 +2,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Ticket, ShieldCheck, Star, X } from 'lucide-react';
-import { auth } from '../services/firebase';
 import { translations, Language } from '../i18n';
 
 interface WelcomeModalProps {
@@ -12,29 +11,25 @@ interface WelcomeModalProps {
 export const WelcomeModal: React.FC<WelcomeModalProps> = ({ lang }) => {
   const t = translations[lang];
   const [show, setShow] = useState(false);
-  const [hasShown, setHasShown] = useState(false);
 
   useEffect(() => {
-    // Subscribe to auth changes
-    const unsubscribe = auth.onAuthStateChanged((user) => {
-      // Logic: Show only if user exists, hasn't been shown this session yet
-      // In a real app, this might persist to session storage to avoid refresh-popups
-      // For this requirement: "popping windows to stay for 5 seconds and dissapear only after user login has occurred"
-      // We assume on initial mount if user is logged in (or logs in), we show it once per session reload.
-      if (user && !hasShown) {
-        setShow(true);
-        setHasShown(true);
+    // Check if the user just signed up (flag set in AuthPage)
+    const isNewSignup = window.sessionStorage.getItem('isNewSignup');
 
-        const timer = setTimeout(() => {
-          setShow(false);
-        }, 5000);
+    if (isNewSignup === 'true') {
+      setShow(true);
+      
+      // Clear the flag so it doesn't show again on refresh
+      window.sessionStorage.removeItem('isNewSignup');
 
-        return () => clearTimeout(timer);
-      }
-    });
+      // Auto-hide after 8 seconds (gave a bit more time to read coupon)
+      const timer = setTimeout(() => {
+        setShow(false);
+      }, 8000);
 
-    return () => unsubscribe();
-  }, [hasShown]);
+      return () => clearTimeout(timer);
+    }
+  }, []);
 
   return (
     <AnimatePresence>
@@ -45,7 +40,8 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({ lang }) => {
              initial={{ opacity: 0 }}
              animate={{ opacity: 1 }}
              exit={{ opacity: 0 }}
-             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+             className="absolute inset-0 bg-black/60 backdrop-blur-sm pointer-events-auto"
+             onClick={() => setShow(false)}
           />
 
           {/* Modal Container */}
